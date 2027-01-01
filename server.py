@@ -1,6 +1,6 @@
 """server.py — 入口：OpenAI 兼容接口 + 本地管理页面/接口
 
-只用标准库，启动：python server.py [--port 8010] [--host 127.0.0.1] [--open]
+只用标准库，启动：python server.py [--port 2701] [--host 127.0.0.1] [--open] [--lan]
 """
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import argparse
 import json
 import os
 import re
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -333,48 +335,144 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
+def _lan_ip() -> str:
+    """取一个本机局域网 IPv4（仅用于横幅展示）。"""
+    try:
+        sck = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sck.connect(("8.8.8.8", 80))
+        ip = sck.getsockname()[0]
+        sck.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    return "<本机局域网IP>"
+
+
+def _port_occupant(port: int) -> tuple[str, str]:
+    """返回占用端口的 (PID, 进程名)，找不到返回 ("", "")。"""
+    try:
+        out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True,
+                             encoding="gbk", errors="replace", timeout=10).stdout
+        pid = ""
+        for line in out.splitlines():
+            parts = line.split()
+            # TCP    0.0.0.0:2701    0.0.0.0:0    LISTENING    1234
+            if len(parts) >= 5 and parts[3].upper() == "LISTENING" and parts[1].rsplit(":", 1)[-1] == str(port):
+                pid = parts[4]
+                break
+        if not pid or pid == "0":
+            return "", ""
+        tl = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+                            capture_output=True, text=True, encoding="gbk", errors="replace", timeout=10).stdout
+        name = tl.split(",")[0].strip().strip('"') if tl.strip() else ""
+        return pid, name or "未知进程"
+    except Exception:
+        return "", ""
+
+
 def main():
     ap = argparse.ArgumentParser(description="Route Deck Core — 多模型网关")
     ap.add_argument("--host", default=None)
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--open", action="store_true")
+    ap.add_argument("--lan", action="store_true", help="监听 0.0.0.0，允许局域网设备调用 /v1 接口（管理台仍仅限本机）")
     args = ap.parse_args()
 
     store = Store(BASE_DIR)
     engine = RouterEngine(store)
     STATE["engine"] = engine
     s = engine.cfg["settings"]
-    host = args.host or s.get("host") or "127.0.0.1"
-    port = int(args.port or s.get("port") or 8010)
+    if args.lan:
+        host = "0.0.0.0"
+    else:
+        host = args.host or s.get("host") or "127.0.0.1"
+    port = int(args.port or s.get("port") or 2701)
 
-    os.makedirs(os.path.join(BASE_DIR, "data"), exist_ok=True)
+    data_dir = os.path.join(BASE_DIR, "data")
+    os.makedirs(data_dir, exist_ok=True)
+    pid_path = os.path.join(data_dir, "server.pid")
+    stop_path = os.path.join(data_dir, ".stop_requested")
+    for p in (stop_path,):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            pass
+
+    # Windows 下 SO_REUSEADDR 允许双重绑定已监听端口，必须先主动检测占用者
+    opid, oname = _port_occupant(port)
+    if opid:
+        print(f"[错误] 端口 {port} 已被占用 → {oname} (PID={opid})")
+        if oname.lower().find("python") >= 0:
+            print("占用者很可能是之前启动的本服务：请先运行「关闭代理调度中心.bat」。")
+        else:
+            print(f"处理办法：在任务管理器结束 {oname}（PID={opid}），或改用其他端口。")
+        input("按回车键关闭…")
+        return 1
+
+    class _Srv(ThreadingHTTPServer):
+        allow_reuse_address = False  # 防止 Windows 双重绑定
+
     try:
-        httpd = ThreadingHTTPServer((host, port), Handler)
+        httpd = _Srv((host, port), Handler)
     except OSError as e:
         print(f"[错误] 无法监听 {host}:{port} —— {e}")
-        print("常见原因：端口被占用（任务管理器结束旧的 python 进程，或换一个端口）。")
+        opid, oname = _port_occupant(port)
+        if opid:
+            print(f"原因：端口 {port} 已被进程占用 → {oname} (PID={opid})")
+            print("处理办法：先关闭占用该端口的程序（任务管理器结束对应进程），再重新启动。")
+        else:
+            print("常见原因：端口被占用（任务管理器结束旧的 python 进程，或换一个端口）。")
         input("按回车键关闭…")
         return 1
     httpd.daemon_threads = True
 
+    with open(pid_path, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    # 关闭脚本通过创建 data/.stop_requested 通知本进程优雅退出
+    def _watch_stop():
+        while True:
+            if os.path.exists(stop_path):
+                threading.Thread(target=httpd.shutdown, daemon=True).start()
+                return
+            time.sleep(0.4)
+
+    threading.Thread(target=_watch_stop, daemon=True).start()
+
+    show_host = "127.0.0.1" if host in ("0.0.0.0", "") else host
     print("=" * 58)
-    print(" Route Deck Core 已启动")
-    print(f"  管理台    http://{host}:{port}/")
-    print(f"  接口      http://{host}:{port}/v1/chat/completions")
-    print(f"  模型列表  http://{host}:{port}/v1/models")
-    print("  Ctrl+C 停止")
+    print(" Route Deck Core 已启动（代理调度中心）")
+    if host == "0.0.0.0":
+        print(f"  管理台（仅本机）  http://127.0.0.1:{port}/")
+        print(f"  局域网 AI 接口    http://{_lan_ip()}:{port}/v1")
+        print("  说明：局域网设备只能调用 /v1/* 接口；管理台与 /api/* 仅限本机。")
+        print("  若局域网设备连不上：在 Windows 防火墙放行 python.exe（专用网络）或入站 TCP 端口 " + str(port) + "。")
+    else:
+        print(f"  管理台    http://{show_host}:{port}/")
+        print(f"  接口      http://{show_host}:{port}/v1/chat/completions")
+        print(f"  模型列表  http://{show_host}:{port}/v1/models")
+    print("  停止方式：运行「关闭代理调度中心.bat」，或直接关闭本窗口 / Ctrl+C")
     print("=" * 58)
     if args.open:
         try:
             import webbrowser
-            webbrowser.open(f"http://{host}:{port}/")
+            webbrowser.open(f"http://127.0.0.1:{port}/")
         except Exception:
             pass
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nbye")
-        httpd.server_close()
+    httpd.server_close()
+    try:
+        if os.path.exists(pid_path) and open(pid_path, encoding="utf-8").read().strip() == str(os.getpid()):
+            os.remove(pid_path)
+        if os.path.exists(stop_path):
+            os.remove(stop_path)
+    except OSError:
+        pass
     return 0
 
 

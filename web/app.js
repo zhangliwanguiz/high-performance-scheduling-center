@@ -1288,7 +1288,7 @@ async function boot() {
       const t = $('#side-status-text');
       if (t) t.textContent = '连接中断';
     }
-    $('#side-endpoint').textContent = location.host || '127.0.0.1:8010';
+    $('#side-endpoint').textContent = location.host || '127.0.0.1:2701';
   };
   refreshSide();
   setInterval(refreshSide, 10000);

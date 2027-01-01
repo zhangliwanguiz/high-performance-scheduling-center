@@ -24,7 +24,7 @@ def default_config() -> dict:
         "version": 1,
         "settings": {
             "host": "127.0.0.1",
-            "port": 8010,
+            "port": 2701,
             "gateway_key": "",
             "max_queue_wait": 15.0,
             "call_timeout": 60,

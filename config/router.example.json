@@ -2,7 +2,7 @@
   "version": 1,
   "settings": {
     "host": "127.0.0.1",
-    "port": 8010,
+    "port": 2701,
     "gateway_key": "",
     "max_queue_wait": 15.0,
     "call_timeout": 60,
@@ -68,7 +68,10 @@
       "rpd": 1000,
       "priority": 20,
       "max_inflight": 4,
-      "tags": ["通用", "便宜"],
+      "tags": [
+        "通用",
+        "便宜"
+      ],
       "enabled": true,
       "note": "把服务商 api_key 换成真实值后可调用"
     },
@@ -82,7 +85,9 @@
       "rpd": 0,
       "priority": 10,
       "max_inflight": 8,
-      "tags": ["通用"],
+      "tags": [
+        "通用"
+      ],
       "enabled": true,
       "note": ""
     },
@@ -96,7 +101,9 @@
       "rpd": 0,
       "priority": 15,
       "max_inflight": 2,
-      "tags": ["长文"],
+      "tags": [
+        "长文"
+      ],
       "enabled": true,
       "note": ""
     },
@@ -110,7 +117,10 @@
       "rpd": 500,
       "priority": 25,
       "max_inflight": 2,
-      "tags": ["免费额度", "轻量"],
+      "tags": [
+        "免费额度",
+        "轻量"
+      ],
       "enabled": true,
       "note": ""
     }
