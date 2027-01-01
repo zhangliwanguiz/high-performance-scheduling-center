@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "settings": {
+    "host": "127.0.0.1",
+    "port": 8010,
+    "gateway_key": "",
+    "max_queue_wait": 15.0,
+    "call_timeout": 60,
+    "cooldown": 60,
+    "rate_cooldown_max": 90,
+    "overload_cooldown": 45,
+    "net_cooldown": 30,
+    "day_offset_hours": -8.0,
+    "sched_mode": "score",
+    "w_rpm": 2.0,
+    "w_tpm": 2.0,
+    "w_inflight": 20.0,
+    "w_latency": 1.0,
+    "w_recent": 5.0,
+    "rpm_margin_pct": 5
+  },
+  "providers": [
+    {
+      "id": "p_openai",
+      "name": "OpenAI 兼容（示例）",
+      "type": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "api_key": "sk-REPLACE_ME",
+      "headers": {},
+      "enabled": true
+    },
+    {
+      "id": "p_deepseek",
+      "name": "DeepSeek",
+      "type": "openai",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key": "sk-REPLACE_ME",
+      "headers": {},
+      "enabled": true
+    },
+    {
+      "id": "p_anthropic",
+      "name": "Anthropic（原生协议）",
+      "type": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "api_key": "sk-ant-REPLACE_ME",
+      "headers": {},
+      "enabled": true
+    },
+    {
+      "id": "p_gemini",
+      "name": "Google Gemini（原生协议）",
+      "type": "gemini",
+      "base_url": "https://generativelanguage.googleapis.com",
+      "api_key": "AIza-REPLACE_ME",
+      "headers": {},
+      "enabled": true
+    }
+  ],
+  "models": [
+    {
+      "id": "deepseek-chat",
+      "provider_id": "p_deepseek",
+      "remote_name": "deepseek-chat",
+      "display_name": "DeepSeek Chat",
+      "rpm": 60,
+      "tpm": 100000,
+      "rpd": 1000,
+      "priority": 20,
+      "max_inflight": 4,
+      "tags": ["通用", "便宜"],
+      "enabled": true,
+      "note": "把服务商 api_key 换成真实值后可调用"
+    },
+    {
+      "id": "gpt-4o-mini",
+      "provider_id": "p_openai",
+      "remote_name": "gpt-4o-mini",
+      "display_name": "GPT-4o mini",
+      "rpm": 500,
+      "tpm": 200000,
+      "rpd": 0,
+      "priority": 10,
+      "max_inflight": 8,
+      "tags": ["通用"],
+      "enabled": true,
+      "note": ""
+    },
+    {
+      "id": "claude-sonnet",
+      "provider_id": "p_anthropic",
+      "remote_name": "claude-sonnet-4-5",
+      "display_name": "Claude Sonnet",
+      "rpm": 50,
+      "tpm": 80000,
+      "rpd": 0,
+      "priority": 15,
+      "max_inflight": 2,
+      "tags": ["长文"],
+      "enabled": true,
+      "note": ""
+    },
+    {
+      "id": "gemini-flash",
+      "provider_id": "p_gemini",
+      "remote_name": "gemini-2.5-flash",
+      "display_name": "Gemini Flash",
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "priority": 25,
+      "max_inflight": 2,
+      "tags": ["免费额度", "轻量"],
+      "enabled": true,
+      "note": ""
+    }
+  ]
+}
