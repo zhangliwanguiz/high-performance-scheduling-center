@@ -11,8 +11,6 @@ set "PORT=%~1"
 rem 通知启动窗口：这是正常关闭，不是异常退出（避免启动窗口停在报错处）
 if not exist "data" mkdir "data" >nul 2>nul
 type nul > "data\.stop_requested" 2>nul
-set "HADPID=0"
-if exist "data\server.pid" set "HADPID=1"
 
 rem ---------- 1) 优先按 data\server.pid 精确关闭 ----------
 if exist "data\server.pid" (
@@ -37,14 +35,6 @@ for /f "tokens=5" %%a in ('netstat -ano 2^>nul ^| findstr /i "LISTENING" ^| find
 )
 
 if %KILLED%==0 (
-  if "%HADPID%"=="1" if not exist "data\server.pid" (
-    echo.
-    echo   服务已收到停止指令并正常退出。
-    if exist "data\.stop_requested" del "data\.stop_requested" >nul 2>nul
-    echo.
-    pause
-    goto :end
-  )
   if %SCANNED%==1 (
     echo.
     echo   端口 %PORT% 上监听的进程不是代理调度中心服务，未做处理。
