@@ -75,7 +75,7 @@ DEFAULT_SCHED_WEIGHTS = {
 
 DEFAULT_SETTINGS = {
     "host": "127.0.0.1",
-    # 默认 2701（本副本独立端口，不与原 8010 实例及其他服务冲突）；可在界面或配置里改
+    # 默认 2701，避免与本机其他服务端口冲突；可在界面或配置里调整
     "port": 2701,
     "gateway_key": "",
     "max_queue_wait": 15.0,

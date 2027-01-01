@@ -2363,7 +2363,7 @@ function securityCardHTML(sec, s) {
   const lan = !!sec.lan_mode;
   const hasKey = !!sec.gateway_key_set;
   // 优先用服务端返回的实际监听端口（--port 可与设置里的 port 不同）
-  const port = Number(sec.port) || Number(s.port) || 8010;
+  const port = Number(sec.port) || Number(s.port) || 2701;
   const clock = (ts) => {
     const d = new Date((Number(ts) || 0) * 1000);
     const p = (n) => String(n).padStart(2, '0');
@@ -2776,7 +2776,7 @@ async function renderDocs(view) {
   const gw = S.config.settings.has_gateway_key;
   const enabledIds = S.config.models.filter((m) => m.enabled).map((m) => m.id);
   const sec = S.config.security || {};
-  const lanPort = Number(sec.port) || Number(S.config.settings.port) || 8010;
+  const lanPort = Number(sec.port) || Number(S.config.settings.port) || 2701;
   const lanBase = (sec.lan_mode && (sec.local_ips || []).length) ? 'http://' + sec.local_ips[0] + ':' + lanPort + '/v1' : '';
   const lanNote = lanBase
     ? '当前为局域网开放模式：局域网内其他设备请把 Base URL 换成 <code style="font-family:var(--mono)">' + esc(lanBase) + '</code>；局域网来源只能调用 /v1/* AI 接口（含 /v1/models），管理页面与管理接口仅本机 127.0.0.1 / localhost 可访问。'
@@ -2836,15 +2836,15 @@ async function renderDocs(view) {
     + '<div class="card doc-card"><h2>OpenAI SDK</h2><p>只改 <code>base_url</code>，其余写法保持不变。</p>'
     + '<div class="code-block"><div class="code-head"><span>python</span><button class="btn sm" type="button" data-copy="code-sdk">复制</button></div><pre id="code-sdk">' + esc(sdkCode) + '</pre></div></div>'
 
-    + '<div class="card doc-card"><h2>与 csp-gesp（原 gemini_router）的关系</h2>'
-    + '<p>csp-gesp 的 AI 请求<strong>已经默认切到本调度中心</strong>（<code style="font-family:var(--mono)">' + esc(baseV1) + '/chat/completions</code>），只做客户端调用；它内置的 8009 代理默认已停用，旧密钥文件仅作回退备份。两个项目各自独立目录、独立配置与用量，日常管理只在本界面操作。</p>'
-    + '<div class="doc-table-wrap"><table class="doc-table"><thead><tr><th>环节</th><th>现状</th></tr></thead><tbody>'
-    + '<tr><td>csp-gesp 端点</td><td><code>' + esc(baseV1) + '/chat/completions</code>（环境变量 <code>CSPGESP_ROUTER_BASE</code> 可改）</td></tr>'
-    + '<tr><td>csp-gesp 旧代理</td><td>已废弃归档到 <code>csp-gesp/other_test2026/legacy_gemini_router/</code>（不参与运行）；回退时按归档 README 复制回原位置并设 <code>CSPGESP_GEMINI_ROUTER=1</code></td></tr>'
-    + '<tr><td>使用顺序</td><td>先启动本调度中心（8010），再启动 csp-gesp；本中心未启动时 csp-gesp 的 AI 自动降级本地规则，主服务不受影响</td></tr>'
-    + '<tr><td>密钥管理</td><td>只在「服务商」页维护；csp-gesp 的旧密钥/旧代理已归档到 <code>other_test2026/legacy_gemini_router/</code>，不再读取</td></tr>'
+    + '<div class="card doc-card"><h2>接入流程与密钥管理</h2>'
+    + '<p>业务应用只需把请求地址指向 <code style="font-family:var(--mono)">' + esc(baseV1) + '/chat/completions</code> 或设置 OpenAI SDK 的 <code>base_url</code>；模型、密钥、限流与冷却策略全部在本界面集中维护，业务侧无需配置任何上游服务商凭据。</p>'
+    + '<div class="doc-table-wrap"><table class="doc-table"><thead><tr><th>环节</th><th>建议做法</th></tr></thead><tbody>'
+    + '<tr><td>服务启动顺序</td><td>先启动本调度中心，再启动依赖 AI 接口的业务应用；网关未启动时业务侧可实现本地降级，避免单点阻塞</td></tr>'
+    + '<tr><td>端点配置</td><td>业务侧统一使用本页给出的 Base URL，模型名填 <code>auto</code> / <code>autof</code> / <code>autom</code> 或具体模型 ID</td></tr>'
+    + '<tr><td>密钥管理</td><td>只在「服务商」页维护上游 API Key；如需限制调用方，在「全局设置」中配置网关密钥 <code>gateway_key</code></td></tr>'
+    + '<tr><td>额度与监控</td><td>多应用共用同一服务商 Key 时，额度按 Key 在上游统计，建议结合「请求日志」与「模型路由」的剩余额度安排批量任务</td></tr>'
     + '</tbody></table></div>'
-    + '<p class="doc-inline-note">两者共用同一把 Gemini Key：免费额度按 Key 在 Google 侧统计，两边各自计数，不要同时跑大批量任务，以免提前 429。</p>'
+    + '<p class="doc-inline-note">局域网开放模式下仅 <code>/v1/*</code> 对外可达，管理界面与配置接口始终只对本机开放。</p>'
     + '</div>'
 
     + '<div class="card doc-card"><h2>响应头与错误码</h2>'

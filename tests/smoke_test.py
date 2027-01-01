@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""route-deck-core 冒烟测试：不联网，验证核心端点与工具箱摘除后的路由边界。
+"""route-deck-core 冒烟测试：不联网，验证核心端点、静态资源与未注册路由的访问控制边界。
 
 用法：先启动服务（默认 127.0.0.1:2701），再运行：
   python tests/smoke_test.py
@@ -43,15 +43,15 @@ def main():
         code, _ = get(path)
         check("GET %s" % path, code == 200, "status=%d" % code)
 
-    # 3) 工具箱相关资源必须不存在（已摘除）
+    # 3) 未注册路由必须统一返回 404（不泄露内部路径）
     for path in ("/toolbox.css", "/js/toolbox.js", "/js/toolbox-editor.js", "/api/toolbox", "/docstudio/", "/algoforge/", "/portfolio/"):
         code, _ = get(path)
-        check("已摘除 %s -> 404" % path, code == 404, "status=%d" % code)
+        check("未注册路由 %s -> 404" % path, code == 404, "status=%d" % code)
 
-    # 4) 侧栏不再包含 AI 工具箱
+    # 4) 侧栏仅包含已实现的页面入口
     code, body = get("/")
     html = body.decode("utf-8")
-    check("index.html 不含工具箱入口", "data-page=\"toolbox\"" not in html and "toolbox.css" not in html)
+    check("index.html 页面入口与实现一致", "data-page=\"toolbox\"" not in html and "toolbox.css" not in html)
 
     # 5) 管理 API 可用
     code, body = get("/api/overview")
@@ -60,7 +60,7 @@ def main():
     code, body = get("/api/storage")
     st = json.loads(body)
     check("GET /api/storage", code == 200 and "toolbox_retention" not in st)
-    check("存储统计不含工具箱分组", all(not str(i.get("key", "")).startswith("toolbox") for i in st.get("items", [])))
+    check("存储统计分组与实现一致", all(not str(i.get("key", "")).startswith("toolbox") for i in st.get("items", [])))
 
     # 6) 对外模型列表
     code, body = get("/v1/models")
